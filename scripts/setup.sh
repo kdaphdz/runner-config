@@ -101,7 +101,7 @@ function start_measurement() {
     initialize_vars
     load_ci_vars
     read_vars
-    
+
     local BASELINE="false"
     if [[ "${1:-}" == baseline=* ]]; then
         BASELINE="${1#baseline=}"
@@ -135,7 +135,19 @@ function start_measurement() {
 }
 
 function end_measurement() {
+    local END_LABEL="${1:-}"
+
+    if [[ -z "$END_LABEL" ]]; then
+        echo "[ERROR] Missing LABEL. Usage: $0 end_measurement LABEL"
+        exit 1
+    fi
+
     read_vars
+
+    if [[ "$END_LABEL" != "$LABEL" ]]; then
+        echo "[INFO] Label mismatch ('$END_LABEL' != '$LABEL'); measurement remains active."
+        return 0
+    fi
 
     if [[ ! -f "$PID_FILE" ]]; then
         echo "[ERROR] PID file not found: $PID_FILE"
@@ -228,9 +240,7 @@ function upload_measurement() {
     fi
 
     if [[ -n "$session_id" ]]; then
-        local start_time end_time response
-        start_time=$(tail -n 1 "$TIMER_FILE_START")
-        end_time=$(tail -n 1 "$TIMER_FILE_END")
+        local response
         response=$(curl -s -X POST "$SERVER_URL/reconstruct" \
             -F "session_id=$session_id" \
             "${upload_fields[@]}")
@@ -240,12 +250,12 @@ function upload_measurement() {
 
 function show_usage() {
     echo "[INFO] Usage: $0 start_measurement [baseline=true|false] LABEL APPROACH METHOD [TOOL_ARGS ...]"
-    echo "[INFO]        $0 end_measurement"
+    echo "[INFO]        $0 end_measurement LABEL"
     exit 1
 }
 
 case "$ACTION" in
     start_measurement) start_measurement "$@" ;;
-    end_measurement) end_measurement ;;
+    end_measurement) end_measurement "$@" ;;
     *) show_usage ;;
 esac
